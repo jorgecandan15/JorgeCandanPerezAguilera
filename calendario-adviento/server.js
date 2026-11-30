@@ -14,6 +14,10 @@ const PREVIEW_KEY = process.env.PREVIEW_KEY || '';
 // Mientras se prepara el contenido: DESBLOQUEAR_TODO=1 abre todas las casillas para cualquiera.
 // Quitar la variable (o ponerla a 0) en Render para activar el bloqueo por fecha.
 const DESBLOQUEAR_TODO = process.env.DESBLOQUEAR_TODO === '1';
+// Opcional: todo abierto solo HASTA este momento; después el bloqueo por fecha se activa solo.
+// Ej.: DESBLOQUEAR_HASTA=2026-12-01T00:00:00+01:00
+const DESBLOQUEAR_HASTA = Date.parse(process.env.DESBLOQUEAR_HASTA || '') || 0;
+const todoDesbloqueado = () => DESBLOQUEAR_TODO || Date.now() < DESBLOQUEAR_HASTA;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -59,7 +63,7 @@ function aperturaDia(anio, dia) {
 function estadoCalendario(query) {
   const datos = cargarDatos();
   const anio = Number(datos.anio) || new Date().getUTCFullYear();
-  const preview = DESBLOQUEAR_TODO || (PREVIEW_KEY && query.get('preview') === PREVIEW_KEY);
+  const preview = todoDesbloqueado() || (PREVIEW_KEY && query.get('preview') === PREVIEW_KEY);
 
   let ahora = Date.now();
   if (preview && query.get('dia')) {

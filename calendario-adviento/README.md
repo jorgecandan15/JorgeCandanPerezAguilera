@@ -23,6 +23,7 @@ Cada cambio subido a la rama se despliega solo en Render.
 ## Modo prueba
 Con la variable `DESBLOQUEAR_TODO=1` en Render, todas las casillas se abren para cualquiera
 (útil mientras se prepara el contenido). Para activar el bloqueo por fecha, bórrala o ponla a `0`.
+Con `DESBLOQUEAR_HASTA=2026-12-01T00:00:00+01:00` todo queda abierto solo hasta ese momento y luego se bloquea solo.
 
 `/?preview=CLAVE` abre todas las casillas (la clave está en la variable `PREVIEW_KEY` de Render).
 `/?preview=CLAVE&dia=10` simula que es 10 de diciembre. En modo prueba no se guarda nada.
