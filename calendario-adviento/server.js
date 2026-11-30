@@ -31,6 +31,25 @@ function cargarDatos() {
   return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
 }
 
+// "orden" es una lista de 24 nombres (día 1 = primera posición) que apuntan a "regalos".
+function regaloDelDia(datos, dia) {
+  const id = (datos.orden || [])[dia - 1];
+  return (id && datos.regalos && datos.regalos[id]) || {};
+}
+
+function comprobarDatos() {
+  const datos = cargarDatos();
+  const orden = datos.orden || [];
+  const ids = Object.keys(datos.regalos || {});
+  const avisos = [];
+  if (orden.length !== 24) avisos.push(`"orden" tiene ${orden.length} regalos (deberían ser 24)`);
+  orden.forEach((id, i) => { if (!datos.regalos[id]) avisos.push(`Día ${i + 1}: "${id}" no existe en "regalos"`); });
+  orden.filter((id, i) => orden.indexOf(id) !== i).forEach((id) => avisos.push(`"${id}" está repetido`));
+  ids.filter((id) => !orden.includes(id)).forEach((id) => avisos.push(`"${id}" no está en ningún día`));
+  avisos.forEach((a) => console.warn('⚠️  regalos.json: ' + a));
+  return avisos;
+}
+
 // Diciembre en Madrid es UTC+1 (sin cambio de hora), así que la casilla N
 // se abre a las 00:00 del N de diciembre = 23:00 UTC del día anterior.
 function aperturaDia(anio, dia) {
@@ -56,7 +75,7 @@ function estadoCalendario(query) {
   for (let dia = 1; dia <= 24; dia++) {
     const abre = aperturaDia(anio, dia);
     const desbloqueado = ahora >= abre;
-    const regalo = (datos.regalos || []).find((r) => Number(r.dia) === dia) || {};
+    const regalo = regaloDelDia(datos, dia);
     const item = { dia, desbloqueado, abre };
     if (desbloqueado) {
       item.emoji = regalo.emoji || '🎁';
@@ -114,4 +133,13 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, () => console.log(`Calendario de Adviento escuchando en :${PORT}`));
+if (require.main === module) {
+  if (process.argv.includes('--comprobar')) {
+    const avisos = comprobarDatos();
+    const datos = cargarDatos();
+    datos.orden.forEach((id, i) => console.log(`${String(i + 1).padStart(2)}. ${id}`));
+    process.exit(avisos.length ? 1 : 0);
+  }
+  comprobarDatos();
+  server.listen(PORT, () => console.log(`Calendario de Adviento escuchando en :${PORT}`));
+}

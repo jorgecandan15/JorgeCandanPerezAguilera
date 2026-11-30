@@ -5,14 +5,18 @@ La fecha la comprueba el servidor: cambiar la hora del móvil o mirar el código
 porque el contenido de una casilla no se envía hasta que llega su día.
 
 ## Editar los regalos
-Todo el contenido está en `regalos.json`. Para cada día:
+Todo está en `regalos.json`:
 
-```json
-{ "dia": 5, "emoji": "🧣", "titulo": "Para el frío", "frase": "Texto que leerá antes de abrir el regalo nº 5" }
+- `regalos`: cada regalo con su nombre corto (`"tabaco"`, `"cine"`…), su emoji, título y frase.
+  La frase admite saltos de línea con `\n`.
+- `orden`: lista de 24 nombres. La primera posición es el 1 de diciembre, la segunda el 2…
+  Para reorganizar basta con mover los nombres de sitio.
+
+Para comprobar que el orden está bien (24 regalos, sin repetidos ni nombres que no existan):
+
 ```
-
-- `frase` admite saltos de línea con `\n`.
-- `para`, `titulo`, `dedicatoria` y `mensajeFinal` cambian los textos generales.
+node server.js --comprobar
+```
 
 Cada cambio subido a la rama se despliega solo en Render.
 
