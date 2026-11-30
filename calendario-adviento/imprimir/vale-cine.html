@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vale de cine</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Great+Vibes&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 0; }
+  :root {
+    --rojo: #a4161a; --rojo-osc: #6e0d10; --oro: #d9a441; --oro-claro: #f4d58d;
+    --crema: #fbf3e4; --tinta: #2b1a12;
+  }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; background: #fff; }
+  .hoja {
+    width: 210mm; height: 297mm;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding-top: 30mm; gap: 8mm;
+    font-family: 'Nunito', sans-serif; color: var(--tinta);
+  }
+  .corte {
+    position: relative; padding: 6mm;
+    border: 0.3mm dashed #b9b9b9;
+  }
+  .corte::before {
+    content: "✂"; position: absolute; left: -2.2mm; top: -3.4mm;
+    font-size: 4mm; color: #999; background: #fff;
+  }
+  .aviso-corte { font-size: 3mm; color: #999; letter-spacing: .05em; }
+
+  .entrada {
+    position: relative;
+    width: 180mm; height: 78mm;
+    display: flex;
+    filter: drop-shadow(0 0.6mm 1.2mm rgba(0,0,0,.18));
+  }
+
+  /* Cuerpo principal */
+  .cuerpo {
+    position: relative; flex: 1;
+    padding: 7mm 9mm 6mm 10mm;
+    background:
+      radial-gradient(circle at 85% 20%, rgba(217,164,65,.18), transparent 45%),
+      var(--crema);
+    border-radius: 4mm 0 0 4mm;
+    overflow: hidden;
+    /* muescas laterales de entrada de cine */
+    -webkit-mask: radial-gradient(circle 4mm at 0 50%, transparent 98%, #000) ;
+            mask: radial-gradient(circle 4mm at 0 50%, transparent 98%, #000);
+  }
+  .cuerpo::before {
+    content: ""; position: absolute; inset: 3mm;
+    border: 0.5mm solid var(--rojo); border-radius: 2.5mm;
+    pointer-events: none;
+  }
+  .cuerpo::after {
+    content: ""; position: absolute; inset: 4.2mm;
+    border: 0.25mm solid rgba(164,22,26,.35); border-radius: 2mm;
+    pointer-events: none;
+  }
+  .estrellas {
+    position: absolute; right: 9mm; top: 6mm;
+    color: var(--oro); font-size: 3.6mm; letter-spacing: 1.2mm;
+  }
+  .cabecera {
+    display: flex; align-items: center; gap: 2.5mm;
+    font-weight: 800; font-size: 3mm; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--rojo);
+  }
+  .cabecera .linea { flex: 0 0 10mm; height: 0.4mm; background: var(--rojo); opacity: .6; }
+  h1 {
+    margin: 1.5mm 0 0;
+    font-family: 'Fraunces', serif; font-weight: 800;
+    font-size: 10.5mm; line-height: 1; letter-spacing: -.01em;
+    color: var(--tinta);
+  }
+  h1 em { font-style: normal; color: var(--rojo); }
+  .para {
+    margin: 0.5mm 0 3mm;
+    font-family: 'Great Vibes', cursive; font-size: 8mm; line-height: 1.1;
+    color: var(--rojo-osc);
+  }
+  .datos {
+    display: grid; grid-template-columns: auto 1fr; column-gap: 3mm; row-gap: 1.6mm;
+    font-size: 3.3mm; line-height: 1.25;
+    max-width: 112mm;
+  }
+  .datos dt {
+    font-weight: 800; font-size: 2.6mm; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--rojo); padding-top: .4mm;
+  }
+  .datos dd { margin: 0; font-weight: 600; border-bottom: 0.25mm dotted rgba(43,26,18,.35); padding-bottom: .6mm; }
+  .firma {
+    position: absolute; right: 10mm; bottom: 7mm;
+    text-align: right;
+  }
+  .firma .f {
+    font-family: 'Great Vibes', cursive; font-size: 6.4mm; color: var(--tinta); line-height: 1;
+  }
+  .firma .l { font-size: 2.3mm; letter-spacing: .14em; text-transform: uppercase; opacity: .6; margin-top: .8mm; }
+  .palomitas {
+    position: absolute; right: 12mm; top: 15mm;
+    font-size: 15mm; transform: rotate(10deg);
+    filter: drop-shadow(0 .6mm .6mm rgba(0,0,0,.15));
+  }
+
+  /* Perforación */
+  .perforado {
+    position: relative; width: 0; flex: none;
+  }
+  .perforado::before {
+    content: ""; position: absolute; top: 3mm; bottom: 3mm; left: -0.3mm;
+    border-left: 0.6mm dashed rgba(0,0,0,.25);
+    z-index: 2;
+  }
+
+  /* Resguardo */
+  .resguardo {
+    position: relative; width: 44mm;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 6mm 4mm 5mm;
+    color: var(--oro-claro);
+    background:
+      repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 2mm, transparent 2mm 4.5mm),
+      linear-gradient(160deg, #c8252b, var(--rojo-osc));
+    border-radius: 0 4mm 4mm 0;
+    -webkit-mask: radial-gradient(circle 4mm at 100% 50%, transparent 98%, #000);
+            mask: radial-gradient(circle 4mm at 100% 50%, transparent 98%, #000);
+    text-align: center;
+  }
+  .resguardo .admite {
+    font-weight: 800; font-size: 2.6mm; letter-spacing: .3em; text-transform: uppercase; opacity: .9;
+  }
+  .resguardo .n2 {
+    font-family: 'Fraunces', serif; font-weight: 800; font-size: 17mm; line-height: .9;
+    color: var(--crema);
+  }
+  .resguardo .pers { font-size: 2.6mm; letter-spacing: .2em; text-transform: uppercase; font-weight: 800; }
+  .resguardo .num {
+    font-family: 'Fraunces', serif; font-weight: 600; font-size: 3.4mm; letter-spacing: .12em;
+    color: var(--crema);
+  }
+  .codigo {
+    width: 30mm; height: 9mm;
+    background: repeating-linear-gradient(90deg,
+      var(--crema) 0 .5mm, transparent .5mm 1.1mm,
+      var(--crema) 1.1mm 1.4mm, transparent 1.4mm 2.3mm,
+      var(--crema) 2.3mm 3.3mm, transparent 3.3mm 3.8mm);
+    opacity: .9;
+  }
+  .resguardo .canjeable {
+    font-size: 2.2mm; letter-spacing: .18em; text-transform: uppercase; opacity: .85;
+  }
+
+  @media screen {
+    body { background: #e9e4da; }
+    .hoja { background: #fff; margin: 10mm auto; box-shadow: 0 2mm 8mm rgba(0,0,0,.15); }
+  }
+</style>
+</head>
+<body>
+  <div class="hoja">
+    <div class="corte">
+      <div class="entrada">
+        <div class="cuerpo">
+          <div class="estrellas">★ ★ ★ ★ ★</div>
+          <div class="palomitas">🍿</div>
+          <div class="cabecera"><span class="linea"></span>Vale canjeable<span class="linea"></span></div>
+          <h1>Una tarde de <em>cine</em></h1>
+          <p class="para">para Lucía</p>
+          <dl class="datos">
+            <dt>Película</dt><dd>La que tú elijas, sin vetos ni quejas</dd>
+            <dt>Cuándo</dt><dd>Cuando tú digas</dd>
+            <dt>Incluye</dt><dd>2 entradas + palomitas 🍿</dd>
+            <dt>Caduca</dt><dd>Nunca</dd>
+          </dl>
+          <div class="firma">
+            <div class="f">el que te quiere</div>
+            <div class="l">Firmado</div>
+          </div>
+        </div>
+        <div class="perforado"></div>
+        <div class="resguardo">
+          <div class="admite">Admite</div>
+          <div>
+            <div class="n2">2</div>
+            <div class="pers">personas</div>
+          </div>
+          <div class="codigo"></div>
+          <div class="num">Nº 0001</div>
+          <div class="canjeable">Calendario de Adviento</div>
+        </div>
+      </div>
+    </div>
+    <div class="aviso-corte">Recorta por la línea discontinua</div>
+  </div>
+</body>
+</html>
