@@ -56,22 +56,40 @@
             </button>
         </div>
 
+        <!-- Lista para comprar / Mis productos -->
+        <div class="pestanas" role="tablist" aria-label="Vista">
+            <button class="pestana" role="tab" data-modo="lista" id="tab-lista">Para comprar <span class="pestana__num" id="num-lista"></span></button>
+            <button class="pestana" role="tab" data-modo="productos" id="tab-productos">Mis productos <span class="pestana__num" id="num-productos"></span></button>
+        </div>
+
         <!-- Selector de supermercado -->
         <nav class="chips" id="chips" aria-label="Supermercados"></nav>
 
         <!-- Opciones -->
-        <div class="opciones">
+        <div class="opciones" id="opciones-lista">
             <label class="interruptor">
                 <input type="checkbox" id="ocultar-comprados">
                 <span class="interruptor__pista"></span>
                 Ocultar comprados
             </label>
-            <button class="btn-texto" id="btn-limpiar">Quitar comprados</button>
+            <button class="btn-texto" id="btn-limpiar">Terminar compra</button>
+        </div>
+        <div class="opciones" id="opciones-productos" hidden>
+            <input class="buscar" id="buscar" type="search" placeholder="Buscar producto…" aria-label="Buscar producto"
+                autocomplete="off" enterkeyhint="search">
+            <span class="opciones__pista">Marca varios y añádelos a la lista</span>
         </div>
     </header>
 
     <!-- ========= LISTAS POR SUPERMERCADO ========= -->
     <main id="lista" class="lista"></main>
+
+    <!-- Barra para añadir los productos marcados a la lista -->
+    <div class="barra-seleccion" id="barra-seleccion" hidden>
+        <span id="sel-texto"></span>
+        <button class="btn-texto" id="sel-cancelar">Cancelar</button>
+        <button class="btn-principal" id="sel-anadir">Añadir a la lista</button>
+    </div>
 
     <footer class="pie"><button class="btn-texto" id="btn-salir">Cerrar sesión en este dispositivo</button></footer>
     </div>
@@ -104,7 +122,7 @@
         <form id="form-producto">
             <h2>Editar producto</h2>
             <div class="foto-campo">
-                <div class="foto-grande" id="dlg-foto">
+                <div class="foto-grande" id="dlg-foto" title="Ver en grande">
                     <img id="dlg-foto-img" alt="" referrerpolicy="no-referrer" hidden>
                     <span id="dlg-foto-vacia">Sin foto</span>
                 </div>
@@ -142,6 +160,11 @@
                 <span>Nota</span>
                 <input name="nota" maxlength="120" autocomplete="off" placeholder="Ej. la marca blanca, sin lactosa…">
             </label>
+            <label class="interruptor interruptor--campo">
+                <input type="checkbox" name="enLista">
+                <span class="interruptor__pista"></span>
+                En la lista para comprar
+            </label>
             <label class="campo">
                 <span>Supermercado</span>
                 <select name="super" id="select-super"></select>
@@ -153,6 +176,15 @@
                 <button type="submit" class="btn-principal">Guardar</button>
             </div>
         </form>
+    </dialog>
+
+    <!-- ========= FOTO EN GRANDE ========= -->
+    <dialog id="dlg-visor" class="visor" aria-label="Foto del producto">
+        <button class="btn-icono visor__cerrar" data-cerrar aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+        <img id="visor-img" alt="" referrerpolicy="no-referrer">
+        <p class="visor__nombre" id="visor-nombre"></p>
     </dialog>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

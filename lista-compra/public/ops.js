@@ -61,6 +61,9 @@
             nota: texto(x.nota, 120),
             link: enlace(x.link),
             imagen: imagen(x.imagen),
+            // enLista: está en la lista para comprar. Si no, solo está guardado en "Mis productos".
+            // (Los productos de antes de existir esto estaban todos en la lista.)
+            enLista: "enLista" in x ? !!x.enLista : true,
             comprado: !!x.comprado,
             creado: Number(x.creado) || 0,
         };
@@ -119,6 +122,11 @@
         s.historial = [nombre, ...s.historial.filter(n => n.toLowerCase() !== clave)].slice(0, MAX_HISTORIAL);
     }
 
+    function buscarIgual(s, v) {
+        return s.productos.find(p => p.id !== v.id && p.superId === v.superId &&
+            (v.link ? p.link === v.link : !p.link && p.nombre.toLowerCase() === v.nombre.toLowerCase()));
+    }
+
     const insertar = (lista, item, pos) => {
         const i = Number.isInteger(pos) ? Math.max(0, Math.min(pos, lista.length)) : lista.length;
         lista.splice(i, 0, item);
@@ -153,15 +161,21 @@
 
             case "prodAnadir": {
                 if (!s.supers.some(x => x.id === op.superId)) return;
-                const v = limpiarProducto(Object.assign({}, op, { comprado: false, creado: op.creado || Date.now() }));
+                const enLista = op.enLista !== false;
+                const v = limpiarProducto(Object.assign({}, op, { enLista, comprado: false, creado: op.creado || Date.now() }));
                 if (!v || s.productos.some(p => p.id === v.id)) return;
-                // Si ya está pendiente en ese súper (mismo enlace o mismo nombre), se suma la cantidad
-                const igual = s.productos.find(p => p.superId === v.superId && !p.comprado &&
-                    (v.link ? p.link === v.link : !p.link && p.nombre.toLowerCase() === v.nombre.toLowerCase()));
+                // Si ya está guardado en ese súper (mismo enlace o mismo nombre) no se repite:
+                // se pone en la lista, y si ya estaba pendiente se suma la cantidad.
+                const igual = buscarIgual(s, v);
                 if (igual) {
-                    igual.cantidad = Math.min(9999, Math.round((igual.cantidad + v.cantidad) * 100) / 100);
+                    if (enLista) {
+                        if (igual.enLista && !igual.comprado) igual.cantidad = Math.min(9999, Math.round((igual.cantidad + v.cantidad) * 100) / 100);
+                        else igual.cantidad = v.cantidad;
+                        igual.enLista = true;
+                        igual.comprado = false;
+                    }
                 } else {
-                    if (s.productos.length >= MAX_PRODUCTOS) throw error("La lista está llena. Quita los comprados.");
+                    if (s.productos.length >= MAX_PRODUCTOS) throw error("Tienes demasiados productos guardados. Borra alguno que ya no compres.");
                     s.productos.push(v);
                 }
                 recordar(s, v.nombre);
@@ -181,14 +195,38 @@
                 if ("imagen" in op) p.imagen = imagen(op.imagen);
                 if ("superId" in op && s.supers.some(x => x.id === op.superId)) p.superId = op.superId;
                 if ("comprado" in op) p.comprado = !!op.comprado;
+                if ("enLista" in op) {
+                    p.enLista = !!op.enLista;
+                    if (!p.enLista) p.comprado = false;
+                }
                 return;
             }
+
+            // Varios productos a la vez: [{ id, enLista?, comprado? }]
+            case "varios":
+                for (const x of (Array.isArray(op.items) ? op.items : []).slice(0, MAX_PRODUCTOS)) {
+                    const p = x && s.productos.find(y => y.id === x.id);
+                    if (!p) continue;
+                    if ("enLista" in x) {
+                        if (x.enLista && !p.enLista) p.comprado = false;
+                        p.enLista = !!x.enLista;
+                    }
+                    if ("comprado" in x) p.comprado = !!x.comprado && p.enLista;
+                    if (!p.enLista) p.comprado = false;
+                }
+                return;
             case "prodBorrar":
                 s.productos = s.productos.filter(p => p.id !== op.id);
                 return;
 
+            // Terminar la compra: lo comprado sale de la lista, pero sigue guardado
             case "limpiar":
-                s.productos = s.productos.filter(p => !(p.comprado && (!op.superId || p.superId === op.superId)));
+                for (const p of s.productos) {
+                    if (p.enLista && p.comprado && (!op.superId || p.superId === op.superId)) {
+                        p.enLista = false;
+                        p.comprado = false;
+                    }
+                }
                 return;
 
             // Deshacer un borrado: vuelve a poner cada cosa en su sitio

@@ -3,9 +3,13 @@
 Lista de la compra separada por supermercados, la misma en todos los móviles.
 Se entra con un código de 4 cifras (el mismo para todos los que la usen).
 
+- Dos pestañas: **Mis productos** (todo lo que sueles comprar, guardado para siempre con su supermercado)
+  y **Para comprar** (la lista de la compra de hoy). En Mis productos se marcan varios y se añaden a la lista
+  de golpe; al terminar la compra, lo comprado sale de la lista pero sigue guardado.
+- Tocar la foto de un producto la abre en grande.
 - Cada supermercado tiene su tarjeta y su color; se pueden añadir, renombrar y borrar.
 - Añadir escribiendo `2 leche`, `2x leche` o `huevos x12`. Si ya estaba pendiente, suma la cantidad.
-- Marcar como comprado, ocultar o quitar los comprados, deshacer borrados.
+- Marcar como comprado, ocultar los comprados, terminar la compra, deshacer borrados. Buscador en Mis productos.
 - **Pega el enlace del producto** (en la caja de añadir o al editarlo) y sale solo el nombre, el precio y la foto,
   como en la web de regalos. Si el enlace es de otro supermercado de la lista, el producto va a ese.
   - Mercadona: nombre, precio, formato y foto (de los datos públicos de su tienda online).

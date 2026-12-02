@@ -13,7 +13,7 @@
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const copiar = o => JSON.parse(JSON.stringify(o));
 
-    let prefs = { vista: "todos", ocultarComprados: false };
+    let prefs = { vista: "todos", ocultarComprados: false, modo: "lista" };
     try { Object.assign(prefs, JSON.parse(localStorage.getItem(CLAVE_PREFS)) || {}); } catch (e) { /* sin almacenamiento */ }
     const guardarPrefs = () => { try { localStorage.setItem(CLAVE_PREFS, JSON.stringify(prefs)); } catch (e) { /* nada */ } };
 
@@ -96,9 +96,9 @@
     const toastEl = $("#toast");
     let toastTimer;
 
-    function toast(mensaje, deshacer) {
+    function toast(mensaje, deshacer, etiqueta = "Deshacer") {
         clearTimeout(toastTimer);
-        toastEl.innerHTML = `<span>${esc(mensaje)}</span>` + (deshacer ? `<button type="button">Deshacer</button>` : "");
+        toastEl.innerHTML = `<span>${esc(mensaje)}</span>` + (deshacer ? `<button type="button">${esc(etiqueta)}</button>` : "");
         if (deshacer) {
             toastEl.querySelector("button").onclick = () => {
                 deshacer();
@@ -291,9 +291,18 @@
     const listaEl = $("#lista");
     let enfocarSuper = null;
 
+    const seleccion = new Set();
+    let busqueda = "";
+
+    const enModoLista = () => prefs.modo !== "productos";
+    const deLista = id => productosDe(id).filter(p => p.enLista);
+    const normal = t => sinAcentos(String(t || ""));
+
     function render() {
         if (!estado) return;
         if (prefs.vista !== "todos" && !estado.supers.some(s => s.id === prefs.vista)) prefs.vista = "todos";
+        for (const id of seleccion) if (!estado.productos.some(p => p.id === id)) seleccion.delete(id);
+        const lista = enModoLista();
 
         // Lo que se está escribiendo no se pierde al repintar
         const escrito = {};
@@ -304,29 +313,38 @@
             if (i === document.activeElement) foco = id;
         });
 
-        const pendientesN = estado.productos.filter(p => !p.comprado).length;
-        const comprados = estado.productos.length - pendientesN;
+        const enListaTodos = estado.productos.filter(p => p.enLista);
+        const pendientesN = enListaTodos.filter(p => !p.comprado).length;
+        const comprados = enListaTodos.length - pendientesN;
 
-        $("#resumen").textContent = estado.productos.length === 0
-            ? "Tu lista está vacía"
-            : `${plural(pendientesN, "pendiente", "pendientes")} · ${comprados} en el carro`;
+        // Pestañas
+        $("#tab-lista").setAttribute("aria-selected", lista);
+        $("#tab-productos").setAttribute("aria-selected", !lista);
+        $("#num-lista").textContent = pendientesN || "";
+        $("#num-productos").textContent = estado.productos.length || "";
+
+        $("#resumen").textContent = lista
+            ? (enListaTodos.length === 0 ? "La lista está vacía" : `${plural(pendientesN, "pendiente", "pendientes")} · ${comprados} en el carro`)
+            : plural(estado.productos.length, "producto guardado", "productos guardados");
 
         // Chips
-        const chips = [`<button class="chip" data-vista="todos" aria-pressed="${prefs.vista === "todos"}">Todos <span class="chip__num">${pendientesN}</span></button>`];
+        const cuenta = id => (lista ? deLista(id).filter(p => !p.comprado) : productosDe(id)).length;
+        const chips = [`<button class="chip" data-vista="todos" aria-pressed="${prefs.vista === "todos"}">Todos <span class="chip__num">${lista ? pendientesN : estado.productos.length}</span></button>`];
         for (const s of estado.supers) {
-            const n = productosDe(s.id).filter(p => !p.comprado).length;
             chips.push(`<button class="chip" style="--c:${s.color}" data-vista="${s.id}" aria-pressed="${prefs.vista === s.id}">
-                <span class="chip__punto"></span>${esc(s.nombre)} <span class="chip__num">${n}</span></button>`);
+                <span class="chip__punto"></span>${esc(s.nombre)} <span class="chip__num">${cuenta(s.id)}</span></button>`);
         }
         chips.push(`<button class="chip chip--nuevo" data-accion="nuevo-super">+ Supermercado</button>`);
         $("#chips").innerHTML = chips.join("");
 
         // Opciones
+        $("#opciones-lista").hidden = !lista;
+        $("#opciones-productos").hidden = lista;
         $("#ocultar-comprados").checked = prefs.ocultarComprados;
-        const enVista = estado.productos.filter(p => p.comprado && (prefs.vista === "todos" || p.superId === prefs.vista)).length;
+        const enVista = enListaTodos.filter(p => p.comprado && (prefs.vista === "todos" || p.superId === prefs.vista)).length;
         const btnLimpiar = $("#btn-limpiar");
         btnLimpiar.disabled = enVista === 0;
-        btnLimpiar.textContent = enVista ? `Quitar comprados (${enVista})` : "Quitar comprados";
+        btnLimpiar.textContent = enVista ? `Terminar compra (${enVista})` : "Terminar compra";
 
         // Tarjetas
         const visibles = prefs.vista === "todos" ? estado.supers : estado.supers.filter(s => s.id === prefs.vista);
@@ -335,8 +353,21 @@
             listaEl.innerHTML = `<div class="sin-supers"><p>Aún no tienes supermercados.</p>
                 <button class="btn-principal" data-accion="nuevo-super">Añadir supermercado</button></div>`;
         } else {
-            listaEl.innerHTML = visibles.map(tarjeta).join("");
+            let aviso = "";
+            if (lista && enListaTodos.length === 0 && estado.productos.length) {
+                aviso = `<div class="aviso-lista"><p>No hay nada para comprar. Elige lo que necesitas de tus productos guardados.</p>
+                    <button class="btn-principal" data-modo="productos">Ir a Mis productos</button></div>`;
+            }
+            const tarjetas = visibles.map(tarjeta).filter(Boolean);
+            listaEl.innerHTML = aviso + (tarjetas.length ? tarjetas.join("") :
+                `<div class="aviso-lista"><p>Ningún producto se llama así.</p></div>`);
         }
+
+        // Barra de selección
+        const barra = $("#barra-seleccion");
+        barra.hidden = lista || seleccion.size === 0;
+        document.body.classList.toggle("con-barra", !barra.hidden);
+        if (!barra.hidden) $("#sel-texto").textContent = plural(seleccion.size, "marcado", "marcados");
 
         $("#historial").innerHTML = estado.historial.map(n => `<option value="${esc(n)}">`).join("");
 
@@ -353,18 +384,28 @@
     }
 
     function tarjeta(s) {
-        const todos = productosDe(s.id);
-        const pend = todos.filter(p => !p.comprado);
-        const comp = todos.filter(p => p.comprado);
-        const mostrarP = prefs.ocultarComprados ? pend : [...pend, ...comp];
-        const total = pend.reduce((t, p) => t + (p.precio || 0) * p.cantidad, 0);
+        const lista = enModoLista();
+        let mostrarP, info = "", vacio = "";
 
-        let info = pend.length ? plural(pend.length, "pendiente", "pendientes") : (todos.length ? "¡Todo listo!" : "");
-        if (total > 0) info += ` · ${euros.format(total)}`;
-
-        let vacio = "";
-        if (todos.length === 0) vacio = `<p class="vacio">Nada por aquí todavía.</p>`;
-        else if (mostrarP.length === 0) vacio = `<p class="vacio">Todo comprado ✓</p>`;
+        if (lista) {
+            const todos = deLista(s.id);
+            const pend = todos.filter(p => !p.comprado);
+            const comp = todos.filter(p => p.comprado);
+            mostrarP = prefs.ocultarComprados ? pend : [...pend, ...comp];
+            const total = pend.reduce((t, p) => t + (p.precio || 0) * p.cantidad, 0);
+            info = pend.length ? plural(pend.length, "pendiente", "pendientes") : (todos.length ? "¡Todo listo!" : "");
+            if (total > 0) info += ` · ${euros.format(total)}`;
+            if (todos.length === 0) vacio = `<p class="vacio">Nada que comprar aquí.</p>`;
+            else if (mostrarP.length === 0) vacio = `<p class="vacio">Todo comprado ✓</p>`;
+        } else {
+            const todos = productosDe(s.id);
+            const q = normal(busqueda.trim());
+            mostrarP = todos.filter(p => !q || normal(p.nombre).includes(q) || normal(p.nota).includes(q))
+                .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+            if (q && !mostrarP.length) return "";
+            info = plural(todos.length, "producto", "productos");
+            if (todos.length === 0) vacio = `<p class="vacio">Aún no hay productos guardados aquí.</p>`;
+        }
 
         return `<section class="super" style="--c:${s.color}" data-super="${s.id}">
             <header class="super__cab">
@@ -376,7 +417,7 @@
             </header>
             ${mostrarP.length ? `<ul class="productos">${mostrarP.map(fila).join("")}</ul>` : vacio}
             <form class="anadir" autocomplete="off">
-                <input name="texto" list="historial" placeholder="Añadir a ${esc(s.nombre)}… o pega un enlace"
+                <input name="texto" list="historial" placeholder="${lista ? `Añadir a la lista de ${esc(s.nombre)}…` : `Guardar en ${esc(s.nombre)}…`} o pega un enlace"
                     aria-label="Añadir producto a ${esc(s.nombre)}" enterkeyhint="done" maxlength="2000">
                 <button type="submit" aria-label="Añadir">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -386,23 +427,37 @@
     }
 
     function fila(p) {
+        const lista = enModoLista();
         const meta = [];
         if (buscando.has(p.id)) meta.push("Buscando precio y foto…");
         if (p.nota) meta.push(esc(p.nota));
-        if (p.precio) meta.push(p.cantidad !== 1 ? `${euros.format(p.precio)}/ud · ${euros.format(p.precio * p.cantidad)}` : euros.format(p.precio));
+        if (p.precio) meta.push(lista && p.cantidad !== 1 ? `${euros.format(p.precio)}/ud · ${euros.format(p.precio * p.cantidad)}` : euros.format(p.precio));
+        const elegido = !lista && seleccion.has(p.id);
 
-        return `<li class="producto${p.comprado ? " hecho" : ""}" data-id="${p.id}">
-            <label class="check" title="${p.comprado ? "Desmarcar" : "Marcar como comprado"}">
-                <input type="checkbox" data-accion="marcar" ${p.comprado ? "checked" : ""} aria-label="${esc(p.nombre)}">
+        const casilla = lista
+            ? `<label class="check" title="${p.comprado ? "Desmarcar" : "Marcar como comprado"}">
+                <input type="checkbox" data-accion="marcar" ${p.comprado ? "checked" : ""} aria-label="Comprado: ${esc(p.nombre)}">
                 <span></span>
-            </label>
-            ${p.imagen ? `<img class="producto__foto" src="${esc(p.imagen)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
+            </label>`
+            : `<label class="check check--sel" title="Marcar para añadir a la lista">
+                <input type="checkbox" data-accion="seleccionar" ${elegido ? "checked" : ""} aria-label="Elegir ${esc(p.nombre)}">
+                <span></span>
+            </label>`;
+
+        const extra = lista
+            ? (p.cantidad !== 1 ? `<span class="cantidad">×${fmtNum(p.cantidad)}</span>` : "")
+            : (p.enLista ? `<span class="en-lista">En la lista</span>` : "");
+
+        return `<li class="producto${lista && p.comprado ? " hecho" : ""}${elegido ? " elegido" : ""}" data-id="${p.id}">
+            ${casilla}
+            ${p.imagen ? `<img class="producto__foto" src="${esc(p.imagen)}" alt="Ver foto de ${esc(p.nombre)}" loading="lazy" referrerpolicy="no-referrer" data-accion="ver-foto" role="button" tabindex="0">` : ""}
             <button class="producto__cuerpo" data-accion="editar-producto" title="Editar">
                 <span class="producto__nombre">${esc(p.nombre)}</span>
                 ${meta.length ? `<span class="producto__meta${buscando.has(p.id) ? " producto__meta--cargando" : ""}">${meta.join(" · ")}</span>` : ""}
             </button>
-            ${p.cantidad !== 1 ? `<span class="cantidad">×${fmtNum(p.cantidad)}</span>` : ""}
-            <button class="btn-icono btn-borrar" data-accion="borrar" aria-label="Borrar ${esc(p.nombre)}" title="Borrar">
+            ${extra}
+            <button class="btn-icono btn-borrar" data-accion="${lista ? "quitar" : "borrar"}"
+                aria-label="${lista ? "Quitar de la lista" : "Borrar"} ${esc(p.nombre)}" title="${lista ? "Quitar de la lista (sigue guardado)" : "Borrar producto"}">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
         </li>`;
@@ -415,6 +470,11 @@
     // ACCIONES
     // ===============
     document.addEventListener("click", e => {
+        const modo = e.target.closest("[data-modo]");
+        if (modo) {
+            cambiarModo(modo.dataset.modo);
+            return;
+        }
         const vista = e.target.closest("[data-vista]");
         if (vista) {
             prefs.vista = vista.dataset.vista;
@@ -433,6 +493,55 @@
         if (accion === "editar-super") abrirSuper(superPorId(tarjetaEl.dataset.super));
         if (accion === "editar-producto") abrirProducto(estado.productos.find(p => p.id === li.dataset.id));
         if (accion === "borrar") borrarProducto(li.dataset.id);
+        if (accion === "quitar") quitarDeLista(li.dataset.id);
+        if (accion === "ver-foto") verFoto(btn.getAttribute("src"), estado.productos.find(p => p.id === li.dataset.id));
+    });
+
+    document.addEventListener("keydown", e => {
+        if ((e.key === "Enter" || e.key === " ") && e.target.dataset && e.target.dataset.accion === "ver-foto") {
+            e.preventDefault();
+            e.target.click();
+        }
+    });
+
+    function cambiarModo(modo) {
+        prefs.modo = modo === "productos" ? "productos" : "lista";
+        guardarPrefs();
+        seleccion.clear();
+        busqueda = "";
+        $("#buscar").value = "";
+        render();
+        window.scrollTo({ top: 0 });
+    }
+
+    function quitarDeLista(id) {
+        const p = estado.productos.find(x => x.id === id);
+        if (!p) return;
+        const antes = { id, enLista: true, comprado: p.comprado };
+        hacer({ tipo: "prodEditar", id, enLista: false });
+        toast(`"${p.nombre}" quitado de la lista (sigue guardado)`, () => hacer({ tipo: "varios", items: [antes] }));
+    }
+
+    $("#buscar").addEventListener("input", e => {
+        busqueda = e.target.value;
+        render();
+    });
+
+    $("#sel-cancelar").addEventListener("click", () => {
+        seleccion.clear();
+        render();
+    });
+
+    $("#sel-anadir").addEventListener("click", () => {
+        const ids = [...seleccion];
+        const nuevos = ids.filter(id => { const p = estado.productos.find(x => x.id === id); return p && !p.enLista; });
+        seleccion.clear();
+        if (!nuevos.length) {
+            render();
+            return toast("Ya estaban todos en la lista");
+        }
+        hacer({ tipo: "varios", items: nuevos.map(id => ({ id, enLista: true })) });
+        toast(`${plural(nuevos.length, "producto añadido", "productos añadidos")} a la lista`, () => cambiarModo("lista"), "Ver lista");
     });
 
     function borrarProducto(id) {
@@ -443,6 +552,11 @@
     }
 
     listaEl.addEventListener("change", e => {
+        if (e.target.dataset.accion === "seleccionar") {
+            const id = e.target.closest("[data-id]").dataset.id;
+            if (e.target.checked) seleccion.add(id); else seleccion.delete(id);
+            return render();
+        }
         if (e.target.dataset.accion !== "marcar") return;
         hacer({ tipo: "prodEditar", id: e.target.closest("[data-id]").dataset.id, comprado: e.target.checked });
     });
@@ -459,12 +573,19 @@
             return anadirEnlace(superId, enlace[0], texto.replace(enlace[0], " ").trim());
         }
         const { nombre, cantidad } = interpretar(texto);
-        const igual = estado.productos.find(p => p.superId === superId && !p.comprado && p.nombre.toLowerCase() === nombre.toLowerCase());
+        const igual = estado.productos.find(p => p.superId === superId && !p.link && p.nombre.toLowerCase() === nombre.toLowerCase());
         form.texto.value = "";
         enfocarSuper = superId;
-        hacer({ tipo: "prodAnadir", id: uid(), superId, nombre, cantidad });
-        if (igual) toast(`${igual.nombre}: ahora ×${fmtNum(Math.round((igual.cantidad + cantidad) * 100) / 100)}`);
+        hacer({ tipo: "prodAnadir", id: uid(), superId, nombre, cantidad, enLista: enModoLista() });
+        if (igual) avisoRepetido(igual, cantidad);
     });
+
+    // Mensaje cuando se añade algo que ya estaba guardado
+    function avisoRepetido(igual, cantidad) {
+        if (!enModoLista()) return toast(`${igual.nombre} ya estaba guardado`);
+        if (igual.enLista && !igual.comprado) return toast(`${igual.nombre}: ahora ×${fmtNum(Math.round((igual.cantidad + cantidad) * 100) / 100)}`);
+        toast(`${igual.nombre} ya estaba guardado: añadido a la lista`);
+    }
 
     // ===============
     // ENLACES DE PRODUCTO
@@ -487,13 +608,13 @@
         const destino = superDeTienda(tienda) || superPorId(superIdTarjeta);
         const m = resto.match(/^(\d+(?:[.,]\d+)?)\s*(?:x|×)?$/i);
         const cantidad = m ? parseFloat(m[1].replace(",", ".")) : 1;
-        const igual = estado.productos.find(p => p.superId === destino.id && !p.comprado && p.link === link);
+        const igual = estado.productos.find(p => p.superId === destino.id && p.link === link);
         const id = uid();
         const provisional = Ops.nombreDelEnlace(link) || (tienda ? `Producto de ${tienda}` : "Producto");
 
         enfocarSuper = superIdTarjeta;
-        hacer({ tipo: "prodAnadir", id, superId: destino.id, nombre: provisional, cantidad, link });
-        if (igual) return toast(`${igual.nombre}: ahora ×${fmtNum(igual.cantidad + cantidad)}`);
+        hacer({ tipo: "prodAnadir", id, superId: destino.id, nombre: provisional, cantidad, link, enLista: enModoLista() });
+        if (igual) return avisoRepetido(igual, cantidad);
         if (destino.id !== superIdTarjeta) toast(`Añadido a ${destino.nombre}`);
 
         buscando.add(id);
@@ -529,10 +650,11 @@
 
     $("#btn-limpiar").addEventListener("click", () => {
         const superId = prefs.vista === "todos" ? null : prefs.vista;
-        const copia = conPos(estado.productos, p => p.comprado && (!superId || p.superId === superId));
-        if (!copia.length) return toast("No hay productos comprados aquí");
+        const hechos = estado.productos.filter(p => p.enLista && p.comprado && (!superId || p.superId === superId));
+        if (!hechos.length) return toast("No hay productos comprados aquí");
         hacer({ tipo: "limpiar", superId });
-        toast(plural(copia.length, "producto quitado", "productos quitados"), () => hacer({ tipo: "restaurar", productos: copia }));
+        toast(`${plural(hechos.length, "producto comprado sale", "productos comprados salen")} de la lista`,
+            () => hacer({ tipo: "varios", items: hechos.map(p => ({ id: p.id, enLista: true, comprado: true })) }));
     });
 
     // ===============
@@ -542,7 +664,7 @@
         const supers = prefs.vista === "todos" ? estado.supers : estado.supers.filter(s => s.id === prefs.vista);
         const lineas = ["🛒 Lista de la compra"];
         for (const s of supers) {
-            const ps = productosDe(s.id).filter(p => !p.comprado);
+            const ps = productosDe(s.id).filter(p => p.enLista && !p.comprado);
             if (!ps.length) continue;
             lineas.push("", s.nombre.toUpperCase());
             for (const p of ps) {
@@ -735,6 +857,7 @@
         pintarFoto();
         pintarEnlace();
         formProducto.nombre.value = p.nombre;
+        formProducto.enLista.checked = !!p.enLista;
         formProducto.cantidad.value = p.cantidad;
         formProducto.precio.value = p.precio ?? "";
         formProducto.nota.value = p.nota || "";
@@ -760,6 +883,7 @@
             nota: formProducto.nota.value,
             link: formProducto.link.value,
             imagen: fotoElegida,
+            enLista: formProducto.enLista.checked,
             superId,
         });
         if (superId !== p.superId && superPorId(superId)) toast(`${capitalizar(nombre)} movido a ${superPorId(superId).nombre}`);
@@ -769,6 +893,24 @@
         dlgProducto.close();
         borrarProducto(productoEditando);
     });
+
+    // ===============
+    // FOTO EN GRANDE
+    // ===============
+    const dlgVisor = $("#dlg-visor");
+    function verFoto(src, p) {
+        if (!src) return;
+        const img = $("#visor-img");
+        img.src = src.replace(/([?&])(h|w)=\d+/g, "$1$2=1200"); // Mercadona: la foto en más resolución
+        img.onerror = () => { img.onerror = null; img.src = src; };
+        img.alt = p ? p.nombre : "";
+        $("#visor-nombre").textContent = p ? p.nombre : "";
+        dlgVisor.showModal();
+    }
+    $("#dlg-foto").addEventListener("click", () => {
+        if (fotoElegida) verFoto(fotoElegida, { nombre: formProducto.nombre.value });
+    });
+    dlgVisor.addEventListener("click", () => dlgVisor.close());
 
     for (const dlg of [dlgSuper, dlgProducto]) {
         dlg.querySelector("[data-cerrar]").addEventListener("click", () => dlg.close());

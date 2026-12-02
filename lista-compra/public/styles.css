@@ -318,14 +318,6 @@ h1 {
     border-radius: var(--radius);
     overflow: hidden;
     border-top: 4px solid var(--c);
-    animation: aparecer 0.25s ease;
-}
-
-@keyframes aparecer {
-    from {
-        opacity: 0;
-        transform: translateY(6px);
-    }
 }
 
 .super__cab {
@@ -788,6 +780,205 @@ h1 {
 }
 
 /* ===================== */
+/*  PESTAÑAS Y SELECCIÓN */
+/* ===================== */
+.pestanas {
+    max-width: 1200px;
+    margin: 14px auto 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.pestana {
+    border: 0;
+    border-radius: 10px;
+    padding: 9px 8px;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.95rem;
+    transition: background 0.15s, color 0.15s;
+}
+
+.pestana[aria-selected="true"] {
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.pestana__num {
+    font-weight: 500;
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+}
+
+.buscar {
+    flex: 1;
+    min-width: 0;
+    max-width: 320px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    outline: none;
+}
+
+.buscar:focus {
+    border-color: var(--accent);
+}
+
+.opciones__pista {
+    font-size: 0.82rem;
+    text-align: right;
+}
+
+@media (max-width: 480px) {
+    .opciones__pista {
+        display: none;
+    }
+
+    .buscar {
+        max-width: none;
+    }
+}
+
+/* Casilla cuadrada para elegir productos */
+.check--sel span {
+    border-radius: 7px;
+}
+
+.check--sel input:checked+span {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.check--sel span::after {
+    border-color: var(--accent-text);
+}
+
+.producto.elegido {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.en-lista {
+    flex: none;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--c) 22%, transparent);
+    color: var(--text);
+    white-space: nowrap;
+}
+
+.aviso-lista {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 16px;
+    border-radius: var(--radius);
+    border: 1px dashed var(--border);
+    color: var(--muted);
+}
+
+.aviso-lista p {
+    margin: 0;
+}
+
+.barra-seleccion {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 40;
+    width: min(560px, calc(100% - 32px));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 10px 10px 16px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--sombra);
+}
+
+.barra-seleccion span {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.barra-seleccion button {
+    flex: none;
+    white-space: nowrap;
+}
+
+body.con-barra .toast {
+    bottom: 92px;
+}
+
+body.con-barra .pie {
+    padding-bottom: 110px;
+}
+
+.interruptor--campo {
+    color: var(--text);
+    font-size: 0.95rem;
+}
+
+/* Foto en grande */
+.producto__foto {
+    cursor: zoom-in;
+}
+
+.foto-grande {
+    cursor: zoom-in;
+}
+
+.visor {
+    width: min(560px, calc(100% - 32px));
+    padding: 16px;
+    border: 0;
+    border-radius: var(--radius);
+    background: #fff;
+    color: #1a1a1a;
+    box-shadow: var(--sombra);
+}
+
+.visor::backdrop {
+    background: rgba(0, 0, 0, 0.8);
+}
+
+.visor img {
+    display: block;
+    width: 100%;
+    max-height: 70dvh;
+    object-fit: contain;
+}
+
+.visor__nombre {
+    margin: 10px 4px 2px;
+    text-align: center;
+    font-weight: 600;
+}
+
+.visor__cerrar {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(0, 0, 0, 0.06);
+    color: #1a1a1a;
+}
+
+/* ===================== */
 /*  ACCESO Y CARGA       */
 /* ===================== */
 [hidden] {
@@ -925,6 +1116,7 @@ h1 {
     display: flex;
     align-items: center;
     gap: 14px;
+    width: max-content;
     max-width: calc(100% - 32px);
     padding: 10px 10px 10px 16px;
     border-radius: 12px;
