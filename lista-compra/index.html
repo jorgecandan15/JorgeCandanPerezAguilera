@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#131313">
+    <title>Lista de la compra</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+    <!-- ========= CABECERA ========= -->
+    <header class="top">
+        <div class="top__inner">
+            <div>
+                <h1>Lista de la compra</h1>
+                <p class="resumen" id="resumen"></p>
+            </div>
+            <button class="btn-icono btn-icono--grande" id="btn-compartir" title="Compartir lista"
+                aria-label="Compartir lista">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Selector de supermercado -->
+        <nav class="chips" id="chips" aria-label="Supermercados"></nav>
+
+        <!-- Opciones -->
+        <div class="opciones">
+            <label class="interruptor">
+                <input type="checkbox" id="ocultar-comprados">
+                <span class="interruptor__pista"></span>
+                Ocultar comprados
+            </label>
+            <button class="btn-texto" id="btn-limpiar">Quitar comprados</button>
+        </div>
+    </header>
+
+    <!-- ========= LISTAS POR SUPERMERCADO ========= -->
+    <main id="lista" class="lista"></main>
+
+    <datalist id="historial"></datalist>
+
+    <!-- ========= DIÁLOGO SUPERMERCADO ========= -->
+    <dialog id="dlg-super" class="dialogo">
+        <form id="form-super">
+            <h2 id="dlg-super-titulo">Nuevo supermercado</h2>
+            <label class="campo">
+                <span>Nombre</span>
+                <input name="nombre" required maxlength="40" autocomplete="off" placeholder="Ej. Mercadona">
+            </label>
+            <fieldset class="campo">
+                <legend>Color</legend>
+                <div class="colores" id="colores"></div>
+            </fieldset>
+            <div class="dialogo__botones">
+                <button type="button" class="btn-texto btn-texto--peligro" id="btn-borrar-super">Eliminar</button>
+                <span class="hueco"></span>
+                <button type="button" class="btn-texto" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-principal">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ========= DIÁLOGO PRODUCTO ========= -->
+    <dialog id="dlg-producto" class="dialogo">
+        <form id="form-producto">
+            <h2>Editar producto</h2>
+            <label class="campo">
+                <span>Producto</span>
+                <input name="nombre" required maxlength="80" autocomplete="off" list="historial">
+            </label>
+            <div class="campo-fila">
+                <label class="campo">
+                    <span>Cantidad</span>
+                    <input name="cantidad" type="number" min="0.01" step="any" inputmode="decimal" required>
+                </label>
+                <label class="campo">
+                    <span>Precio unidad (€)</span>
+                    <input name="precio" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Opcional">
+                </label>
+            </div>
+            <label class="campo">
+                <span>Nota</span>
+                <input name="nota" maxlength="120" autocomplete="off" placeholder="Ej. la marca blanca, sin lactosa…">
+            </label>
+            <label class="campo">
+                <span>Supermercado</span>
+                <select name="super" id="select-super"></select>
+            </label>
+            <div class="dialogo__botones">
+                <button type="button" class="btn-texto btn-texto--peligro" id="btn-borrar-producto">Eliminar</button>
+                <span class="hueco"></span>
+                <button type="button" class="btn-texto" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn-principal">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
