@@ -12,6 +12,8 @@ const FOTO_NOMBRE = /^[0-9a-f-]{36}\.(jpg|png|webp)$/;
 const FOTO_TIPOS = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
 const PORT = process.env.PORT || 3000;
+// Cambia en cada despliegue de Render: así los móviles saben que hay versión nueva.
+const VERSION = (process.env.RENDER_GIT_COMMIT || String(Date.now())).slice(0, 12);
 const PUBLICO = path.join(__dirname, "public");
 
 const MIME = {
@@ -186,6 +188,7 @@ function estatico(req, res, ruta) {
             res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", ...SEGURIDAD });
             return res.end("No encontrado");
         }
+        if (ruta === "/sw.js") contenido = Buffer.from(contenido.toString("utf8").replace("__VERSION__", VERSION));
         res.writeHead(200, { "Content-Type": MIME[path.extname(archivo)] || "application/octet-stream", "Cache-Control": "no-cache", ...SEGURIDAD });
         res.end(req.method === "HEAD" ? undefined : contenido);
     });

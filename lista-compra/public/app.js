@@ -793,6 +793,19 @@
     traer();
 
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/sw.js").catch(() => { /* sin caché sin conexión */ });
+        // Si llega una versión nueva de la web, la página se recarga sola una vez para usarla.
+        // (Los cambios sin guardar están en el móvil y se mandan después de recargar.)
+        const habiaVersion = !!navigator.serviceWorker.controller;
+        let recargando = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+            if (!habiaVersion || recargando || document.querySelector("dialog[open]")) return;
+            recargando = true;
+            location.reload();
+        });
+        navigator.serviceWorker.register("/sw.js").then(reg => {
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") reg.update().catch(() => {});
+            });
+        }).catch(() => { /* sin caché sin conexión */ });
     }
 })();

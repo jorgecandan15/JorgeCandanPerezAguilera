@@ -1,6 +1,6 @@
 // Abre la web al momento aunque el servidor gratis de Render esté dormido (tarda ~1 min en despertar):
 // la página sale de la caché del móvil y se actualiza por detrás. La lista (/api) nunca se guarda aquí.
-const CACHE = "lista-compra-v3";
+const CACHE = "lista-compra-__VERSION__"; // el servidor pone aquí la versión de cada despliegue
 const BASE = ["/", "/styles.css", "/app.js", "/ops.js", "/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", e => {
