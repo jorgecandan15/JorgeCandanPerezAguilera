@@ -103,6 +103,27 @@
     <dialog id="dlg-producto" class="dialogo">
         <form id="form-producto">
             <h2>Editar producto</h2>
+            <div class="foto-campo">
+                <div class="foto-grande" id="dlg-foto">
+                    <img id="dlg-foto-img" alt="" referrerpolicy="no-referrer" hidden>
+                    <span id="dlg-foto-vacia">Sin foto</span>
+                </div>
+                <div class="foto-botones">
+                    <label class="btn-texto btn-texto--borde" for="input-foto">Subir foto</label>
+                    <input type="file" id="input-foto" accept="image/*" hidden>
+                    <button type="button" class="btn-texto" id="btn-quitar-foto">Quitar foto</button>
+                </div>
+            </div>
+            <div class="campo">
+                <span>Enlace del producto</span>
+                <div class="campo-enlace">
+                    <input name="link" type="url" inputmode="url" autocomplete="off" aria-label="Enlace del producto"
+                        placeholder="https://tienda.mercadona.es/product/…">
+                    <button type="button" class="btn-texto btn-texto--borde" id="btn-leer-enlace">Leer precio y foto</button>
+                </div>
+                <a class="abrir-tienda" id="dlg-abrir" target="_blank" rel="noopener noreferrer" hidden>Abrir en la tienda ↗</a>
+            </div>
+            <p class="pista" id="dlg-pista" role="status"></p>
             <label class="campo">
                 <span>Producto</span>
                 <input name="nombre" required maxlength="80" autocomplete="off" list="historial">
@@ -113,7 +134,7 @@
                     <input name="cantidad" type="number" min="0.01" step="any" inputmode="decimal" required>
                 </label>
                 <label class="campo">
-                    <span>Precio unidad (€)</span>
+                    <span>Precio (€)</span>
                     <input name="precio" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Opcional">
                 </label>
             </div>

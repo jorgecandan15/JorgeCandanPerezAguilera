@@ -147,8 +147,40 @@ function guardar() {
     return asegurarGuardado();
 }
 
+// ---------- Fotos subidas (fotos/<nombre> en la misma rama) ----------
+const FOTOS_LOCAL = path.join(__dirname, "data", "fotos");
+const cacheFotos = new Map();
+
+function guardarFoto(nombre, buf) {
+    // Va en la misma cola que la lista: dos guardados a la vez en la rama chocarían.
+    const p = enCurso.catch(() => {}).then(async () => {
+        if (!TOKEN) {
+            fs.mkdirSync(FOTOS_LOCAL, { recursive: true });
+            fs.writeFileSync(path.join(FOTOS_LOCAL, nombre), buf);
+        } else {
+            await asegurarRama();
+            await gh("PUT", `/contents/fotos/${nombre}`, { message: "Foto añadida", content: buf.toString("base64"), branch: RAMA });
+        }
+        cacheFotos.set(nombre, buf);
+    });
+    enCurso = p;
+    return p;
+}
+
+async function leerFoto(nombre) {
+    if (cacheFotos.has(nombre)) return cacheFotos.get(nombre);
+    const buf = TOKEN
+        ? Buffer.from((await gh("GET", `/contents/fotos/${nombre}?ref=${encodeURIComponent(RAMA)}`)).content, "base64")
+        : fs.readFileSync(path.join(FOTOS_LOCAL, nombre));
+    if (cacheFotos.size > 200) cacheFotos.clear();
+    cacheFotos.set(nombre, buf);
+    return buf;
+}
+
 module.exports = {
     get,
+    guardarFoto,
+    leerFoto,
     guardar,
     pendiente: () => guardada < version,
     asegurarGuardado,

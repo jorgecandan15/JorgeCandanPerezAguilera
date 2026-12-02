@@ -11,6 +11,7 @@
     const MAX_HISTORIAL = 200;
     const ID_RE = /^[a-z0-9-]{4,40}$/;
     const COLOR_RE = /^#[0-9a-f]{6}$/i;
+    const FOTO_RE = /^\/api\/fotos\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
 
     const INICIALES = [
         { id: "mercadona", nombre: "Mercadona", color: "#2e9e5b" },
@@ -23,6 +24,15 @@
     const numero = (v, max) => {
         const n = Number(v);
         return Number.isFinite(n) && n > 0 && n <= max ? Math.round(n * 100) / 100 : null;
+    };
+
+    const enlace = v => {
+        const l = String(v ?? "").trim().slice(0, 2000);
+        return /^https?:\/\/[^\s"'<>]+$/i.test(l) ? l : "";
+    };
+    const imagen = v => {
+        const l = String(v ?? "").trim().slice(0, 2000);
+        return FOTO_RE.test(l) || /^https:\/\/[^\s"'<>]+$/i.test(l) ? l : "";
     };
 
     function error(mensaje) {
@@ -49,9 +59,39 @@
             cantidad: numero(x.cantidad, 9999) || 1,
             precio: numero(x.precio, 100000),
             nota: texto(x.nota, 120),
+            link: enlace(x.link),
+            imagen: imagen(x.imagen),
             comprado: !!x.comprado,
             creado: Number(x.creado) || 0,
         };
+    }
+
+    // Supermercado según la dirección del enlace.
+    const TIENDAS = [
+      [/(^|\.)mercadona\.es$/, "Mercadona"], [/(^|\.)lidl\.es$/, "Lidl"], [/(^|\.)carrefour\.es$/, "Carrefour"],
+      [/(^|\.)dia\.es$/, "Dia"], [/(^|\.)alcampo\.es$/, "Alcampo"], [/(^|\.)eroski\.es$/, "Eroski"],
+      [/(^|\.)aldi\.es$/, "Aldi"], [/(^|\.)consum\.es$/, "Consum"], [/(^|\.)ahorramas\.com$/, "Ahorramas"],
+      [/(^|\.)hipercor\.es$/, "Hipercor"], [/(^|\.)elcorteingles\.es$/, "El Corte Inglés"], [/(^|\.)bmsupermercados\.es$/, "BM"],
+      [/(^|\.)gadisline\.com$/, "Gadis"], [/(^|\.)masymas\.com$/, "Masymas"], [/(^|\.)condisline\.com$/, "Condis"],
+      [/(^|\.)amazon\.(es|com)$/, "Amazon"],
+    ];
+    function tiendaDeEnlace(url) {
+      let host = "";
+      try { host = new URL(url).hostname.toLowerCase(); } catch (e) { return ""; }
+      const t = TIENDAS.find(([re]) => re.test(host));
+      return t ? t[1] : "";
+    }
+
+    // "…/leche-semidesnatada-hacendado-brik/p/123" → "Leche semidesnatada hacendado brik"
+    function nombreDelEnlace(url) {
+      let ruta = "";
+      try { ruta = decodeURIComponent(new URL(url).pathname); } catch (e) { return ""; }
+      const trozos = ruta.split("/").filter(Boolean)
+        .filter((t) => /[a-záéíóúñ]/i.test(t) && /[-_]/.test(t) && !/^(p|product|products|producto|productos|supermercado)$/i.test(t))
+        .map((t) => t.replace(/\.html?$/i, "").replace(/[-_]+/g, " ").replace(/\b[a-z]?\d{5,}\b/gi, "").replace(/\s+/g, " ").trim())
+        .filter((t) => t.length > 3);
+      const t = trozos.sort((a, b) => b.length - a.length)[0] || "";
+      return t ? (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 80) : "";
     }
 
     // Deja la lista con forma conocida (descarta lo que no encaje).
@@ -113,10 +153,11 @@
 
             case "prodAnadir": {
                 if (!s.supers.some(x => x.id === op.superId)) return;
-                const v = limpiarProducto(Object.assign({}, op, { precio: null, nota: "", comprado: false, creado: op.creado || Date.now() }));
+                const v = limpiarProducto(Object.assign({}, op, { comprado: false, creado: op.creado || Date.now() }));
                 if (!v || s.productos.some(p => p.id === v.id)) return;
-                // Si ya está pendiente en ese súper, se suma la cantidad
-                const igual = s.productos.find(p => p.superId === v.superId && !p.comprado && p.nombre.toLowerCase() === v.nombre.toLowerCase());
+                // Si ya está pendiente en ese súper (mismo enlace o mismo nombre), se suma la cantidad
+                const igual = s.productos.find(p => p.superId === v.superId && !p.comprado &&
+                    (v.link ? p.link === v.link : !p.link && p.nombre.toLowerCase() === v.nombre.toLowerCase()));
                 if (igual) {
                     igual.cantidad = Math.min(9999, Math.round((igual.cantidad + v.cantidad) * 100) / 100);
                 } else {
@@ -136,6 +177,8 @@
                 if ("cantidad" in op) p.cantidad = numero(op.cantidad, 9999) || 1;
                 if ("precio" in op) p.precio = numero(op.precio, 100000);
                 if ("nota" in op) p.nota = texto(op.nota, 120);
+                if ("link" in op) p.link = enlace(op.link);
+                if ("imagen" in op) p.imagen = imagen(op.imagen);
                 if ("superId" in op && s.supers.some(x => x.id === op.superId)) p.superId = op.superId;
                 if ("comprado" in op) p.comprado = !!op.comprado;
                 return;
@@ -167,5 +210,5 @@
         }
     }
 
-    return { normalizar, aplicar, ID_RE };
+    return { normalizar, aplicar, ID_RE, tiendaDeEnlace, nombreDelEnlace };
 });

@@ -5,6 +5,11 @@ const path = require("path");
 const store = require("./store");
 const auth = require("./auth");
 const Ops = require("./public/ops.js");
+const crypto = require("crypto");
+const { preview } = require("./preview");
+
+const FOTO_NOMBRE = /^[0-9a-f-]{36}\.(jpg|png|webp)$/;
+const FOTO_TIPOS = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
 const PORT = process.env.PORT || 3000;
 const PUBLICO = path.join(__dirname, "public");
@@ -22,7 +27,7 @@ const SEGURIDAD = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
 class HttpError extends Error {
@@ -38,7 +43,7 @@ function json(res, status, obj) {
     res.end(JSON.stringify(obj));
 }
 
-function leerCuerpo(req) {
+function leerCuerpo(req, max = 256 * 1024) {
     return new Promise((ok, ko) => {
         // Solo JSON: un formulario de otra web no puede mandar esto sin permiso del navegador.
         if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) return ko(new HttpError(415, "Formato no válido."));
@@ -46,7 +51,7 @@ function leerCuerpo(req) {
         let n = 0;
         req.on("data", c => {
             n += c.length;
-            if (n > 256 * 1024) {
+            if (n > max) {
                 ko(new HttpError(413, "Demasiados cambios de golpe."));
                 req.destroy();
             } else trozos.push(c);
@@ -130,6 +135,38 @@ async function api(req, res, ruta) {
             await store.asegurarGuardado(); // un guardado anterior falló: se reintenta
         }
         return json(res, 200, { ...vista(d), errores });
+    }
+
+    // Nombre, precio y foto a partir del enlace del producto.
+    if (ruta === "/api/preview" && req.method === "GET") {
+        let u;
+        try { u = new URL(new URL(req.url, "http://localhost").searchParams.get("url") || ""); } catch { throw new HttpError(400, "Enlace no válido."); }
+        if (!/^https?:$/.test(u.protocol)) throw new HttpError(400, "Enlace no válido.");
+        return json(res, 200, await preview(u.href));
+    }
+
+    // Foto subida desde el móvil (ya reducida en el navegador).
+    if (ruta === "/api/fotos" && req.method === "POST") {
+        const m = String((await leerCuerpo(req, 1024 * 1024)).data || "").match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+        if (!m) throw new HttpError(400, "Esa foto no se puede usar. Prueba con una JPG o PNG.");
+        const buf = Buffer.from(m[2], "base64");
+        const ok = (m[1] === "jpeg" && buf[0] === 0xff && buf[1] === 0xd8) ||
+            (m[1] === "png" && buf.slice(0, 4).toString("hex") === "89504e47") ||
+            (m[1] === "webp" && buf.slice(8, 12).toString() === "WEBP");
+        if (!ok) throw new HttpError(400, "Esa foto no se puede usar. Prueba con una JPG o PNG.");
+        if (buf.length > 600000) throw new HttpError(413, "La foto es demasiado grande.");
+        const nombre = crypto.randomUUID() + "." + (m[1] === "jpeg" ? "jpg" : m[1]);
+        await store.guardarFoto(nombre, buf);
+        return json(res, 200, { url: "/api/fotos/" + nombre });
+    }
+
+    if (ruta.startsWith("/api/fotos/") && req.method === "GET") {
+        const nombre = ruta.slice("/api/fotos/".length);
+        if (!FOTO_NOMBRE.test(nombre)) throw new HttpError(404, "No existe esa foto.");
+        let buf;
+        try { buf = await store.leerFoto(nombre); } catch { throw new HttpError(404, "No existe esa foto."); }
+        res.writeHead(200, { "Content-Type": FOTO_TIPOS[nombre.split(".").pop()], "Cache-Control": "private, max-age=31536000, immutable", ...SEGURIDAD });
+        return res.end(buf);
     }
 
     throw new HttpError(404, "No existe.");

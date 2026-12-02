@@ -59,6 +59,9 @@
     const capitalizar = s => s.charAt(0).toUpperCase() + s.slice(1);
     const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
+    const URL_RE = /https?:\/\/[^\s"'<>]+/i;
+    const sinAcentos = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
     const superPorId = id => estado.supers.find(s => s.id === id);
     const productosDe = id => estado.productos.filter(p => p.superId === id);
 
@@ -373,8 +376,8 @@
             </header>
             ${mostrarP.length ? `<ul class="productos">${mostrarP.map(fila).join("")}</ul>` : vacio}
             <form class="anadir" autocomplete="off">
-                <input name="texto" list="historial" placeholder="Añadir a ${esc(s.nombre)}… (ej. 2 leche)"
-                    aria-label="Añadir producto a ${esc(s.nombre)}" enterkeyhint="done" maxlength="80">
+                <input name="texto" list="historial" placeholder="Añadir a ${esc(s.nombre)}… o pega un enlace"
+                    aria-label="Añadir producto a ${esc(s.nombre)}" enterkeyhint="done" maxlength="2000">
                 <button type="submit" aria-label="Añadir">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
@@ -384,6 +387,7 @@
 
     function fila(p) {
         const meta = [];
+        if (buscando.has(p.id)) meta.push("Buscando precio y foto…");
         if (p.nota) meta.push(esc(p.nota));
         if (p.precio) meta.push(p.cantidad !== 1 ? `${euros.format(p.precio)}/ud · ${euros.format(p.precio * p.cantidad)}` : euros.format(p.precio));
 
@@ -392,9 +396,10 @@
                 <input type="checkbox" data-accion="marcar" ${p.comprado ? "checked" : ""} aria-label="${esc(p.nombre)}">
                 <span></span>
             </label>
+            ${p.imagen ? `<img class="producto__foto" src="${esc(p.imagen)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
             <button class="producto__cuerpo" data-accion="editar-producto" title="Editar">
                 <span class="producto__nombre">${esc(p.nombre)}</span>
-                ${meta.length ? `<span class="producto__meta">${meta.join(" · ")}</span>` : ""}
+                ${meta.length ? `<span class="producto__meta${buscando.has(p.id) ? " producto__meta--cargando" : ""}">${meta.join(" · ")}</span>` : ""}
             </button>
             ${p.cantidad !== 1 ? `<span class="cantidad">×${fmtNum(p.cantidad)}</span>` : ""}
             <button class="btn-icono btn-borrar" data-accion="borrar" aria-label="Borrar ${esc(p.nombre)}" title="Borrar">
@@ -448,6 +453,11 @@
         const texto = form.texto.value.trim();
         if (!texto) return;
         const superId = form.closest("[data-super]").dataset.super;
+        const enlace = texto.match(URL_RE);
+        if (enlace) {
+            form.texto.value = "";
+            return anadirEnlace(superId, enlace[0], texto.replace(enlace[0], " ").trim());
+        }
         const { nombre, cantidad } = interpretar(texto);
         const igual = estado.productos.find(p => p.superId === superId && !p.comprado && p.nombre.toLowerCase() === nombre.toLowerCase());
         form.texto.value = "";
@@ -455,6 +465,61 @@
         hacer({ tipo: "prodAnadir", id: uid(), superId, nombre, cantidad });
         if (igual) toast(`${igual.nombre}: ahora ×${fmtNum(Math.round((igual.cantidad + cantidad) * 100) / 100)}`);
     });
+
+    // ===============
+    // ENLACES DE PRODUCTO
+    // ===============
+    const buscando = new Set();
+
+    async function leerEnlace(link) {
+        return api("GET", "/api/preview?url=" + encodeURIComponent(link));
+    }
+
+    // Supermercado de la lista que corresponde a la tienda del enlace (si lo hay)
+    function superDeTienda(tienda) {
+        if (!tienda) return null;
+        const t = sinAcentos(tienda);
+        return estado.supers.find(s => sinAcentos(s.nombre) === t) || estado.supers.find(s => sinAcentos(s.nombre).includes(t)) || null;
+    }
+
+    async function anadirEnlace(superIdTarjeta, link, resto) {
+        const tienda = Ops.tiendaDeEnlace(link);
+        const destino = superDeTienda(tienda) || superPorId(superIdTarjeta);
+        const m = resto.match(/^(\d+(?:[.,]\d+)?)\s*(?:x|×)?$/i);
+        const cantidad = m ? parseFloat(m[1].replace(",", ".")) : 1;
+        const igual = estado.productos.find(p => p.superId === destino.id && !p.comprado && p.link === link);
+        const id = uid();
+        const provisional = Ops.nombreDelEnlace(link) || (tienda ? `Producto de ${tienda}` : "Producto");
+
+        enfocarSuper = superIdTarjeta;
+        hacer({ tipo: "prodAnadir", id, superId: destino.id, nombre: provisional, cantidad, link });
+        if (igual) return toast(`${igual.nombre}: ahora ×${fmtNum(igual.cantidad + cantidad)}`);
+        if (destino.id !== superIdTarjeta) toast(`Añadido a ${destino.nombre}`);
+
+        buscando.add(id);
+        render();
+        try {
+            const r = await leerEnlace(link);
+            const cambios = {};
+            if (r.nombre) cambios.nombre = r.nombre;
+            if (r.precio) cambios.precio = r.precio;
+            if (r.imagen) cambios.imagen = r.imagen;
+            if (r.formato) cambios.nota = r.formato;
+            if (Object.keys(cambios).length) hacer(Object.assign({ tipo: "prodEditar", id }, cambios));
+            if (!r.precio && !r.imagen) toast("Esa tienda no deja leer el precio ni la foto. Toca el producto para ponerlos tú.");
+        } catch (e) {
+            if (e.status === 401) return problema(e);
+            toast("No se ha podido leer la tienda ahora. Toca el producto para reintentarlo.");
+        } finally {
+            buscando.delete(id);
+            render();
+        }
+    }
+
+    // Si una foto de la tienda no carga, se quita (sin romper la fila)
+    document.addEventListener("error", e => {
+        if (e.target && e.target.classList && e.target.classList.contains("producto__foto")) e.target.remove();
+    }, true);
 
     $("#ocultar-comprados").addEventListener("change", e => {
         prefs.ocultarComprados = e.target.checked;
@@ -560,10 +625,115 @@
     const dlgProducto = $("#dlg-producto");
     const formProducto = $("#form-producto");
     let productoEditando = null;
+    let fotoElegida = "";
+    let lecturaN = 0;
+
+    const pista = t => { $("#dlg-pista").textContent = t || ""; };
+
+    function pintarFoto() {
+        const img = $("#dlg-foto-img");
+        img.hidden = !fotoElegida;
+        $("#dlg-foto-vacia").hidden = !!fotoElegida;
+        if (fotoElegida) img.src = fotoElegida; else img.removeAttribute("src");
+        $("#btn-quitar-foto").hidden = !fotoElegida;
+    }
+
+    function pintarEnlace() {
+        const l = formProducto.link.value.trim();
+        const a = $("#dlg-abrir");
+        a.hidden = !/^https?:\/\//i.test(l);
+        if (!a.hidden) a.href = l;
+        $("#btn-leer-enlace").disabled = a.hidden;
+    }
+
+    $("#dlg-foto-img").addEventListener("error", () => {
+        if (!fotoElegida) return;
+        fotoElegida = "";
+        pintarFoto();
+        pista("La tienda no deja mostrar esa foto. Puedes subir una tú (por ejemplo, una captura).");
+    });
+
+    formProducto.link.addEventListener("input", pintarEnlace);
+
+    $("#btn-leer-enlace").addEventListener("click", async () => {
+        const link = formProducto.link.value.trim();
+        if (!/^https?:\/\//i.test(link)) return;
+        const n = ++lecturaN;
+        const btn = $("#btn-leer-enlace");
+        btn.disabled = true;
+        pista("Mirando la tienda…");
+        try {
+            const r = await leerEnlace(link);
+            if (n !== lecturaN || !dlgProducto.open) return;
+            const actual = formProducto.nombre.value.trim();
+            if (r.nombre && (!actual || actual === Ops.nombreDelEnlace(link) || /^Producto( de |$)/.test(actual))) formProducto.nombre.value = r.nombre;
+            if (r.precio) formProducto.precio.value = r.precio;
+            if (r.imagen) { fotoElegida = r.imagen; pintarFoto(); }
+            if (r.formato && !formProducto.nota.value.trim()) formProducto.nota.value = r.formato;
+            pista(r.precio || r.imagen ? "Precio y foto actualizados. Pulsa Guardar para quedártelos."
+                : "Esa tienda no deja leer el precio ni la foto. Puedes ponerlos tú.");
+        } catch (e) {
+            if (n === lecturaN) pista("No se ha podido mirar la tienda. Prueba otra vez en un momento.");
+        } finally {
+            if (n === lecturaN) btn.disabled = false;
+        }
+    });
+
+    $("#btn-quitar-foto").addEventListener("click", () => {
+        fotoElegida = "";
+        pintarFoto();
+    });
+
+    // Reduce la foto en el móvil (máx. 800 px) y la sube.
+    $("#input-foto").addEventListener("change", async e => {
+        const archivo = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!archivo) return;
+        pista("Subiendo foto…");
+        try {
+            const data = await reducirFoto(archivo);
+            const r = await api("POST", "/api/fotos", { data });
+            fotoElegida = r.url;
+            pintarFoto();
+            pista("Foto lista. Pulsa Guardar para quedártela.");
+        } catch (err) {
+            pista(err.status ? err.message : "No se ha podido subir la foto. Hace falta conexión.");
+        }
+    });
+
+    function reducirFoto(archivo) {
+        return new Promise((ok, ko) => {
+            const url = URL.createObjectURL(archivo);
+            const img = new Image();
+            img.onload = () => {
+                const escala = Math.min(1, 800 / Math.max(img.width, img.height));
+                const c = document.createElement("canvas");
+                c.width = Math.round(img.width * escala);
+                c.height = Math.round(img.height * escala);
+                const ctx = c.getContext("2d");
+                ctx.fillStyle = "#fff";
+                ctx.fillRect(0, 0, c.width, c.height);
+                ctx.drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url);
+                ok(c.toDataURL("image/jpeg", 0.82));
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                ko(new Error("No se ha podido leer esa foto."));
+            };
+            img.src = url;
+        });
+    }
 
     function abrirProducto(p) {
         if (!p) return;
         productoEditando = p.id;
+        lecturaN++;
+        fotoElegida = p.imagen || "";
+        formProducto.link.value = p.link || "";
+        pista("");
+        pintarFoto();
+        pintarEnlace();
         formProducto.nombre.value = p.nombre;
         formProducto.cantidad.value = p.cantidad;
         formProducto.precio.value = p.precio ?? "";
@@ -588,6 +758,8 @@
             cantidad: formProducto.cantidad.value,
             precio: formProducto.precio.value,
             nota: formProducto.nota.value,
+            link: formProducto.link.value,
+            imagen: fotoElegida,
             superId,
         });
         if (superId !== p.superId && superPorId(superId)) toast(`${capitalizar(nombre)} movido a ${superPorId(superId).nombre}`);
