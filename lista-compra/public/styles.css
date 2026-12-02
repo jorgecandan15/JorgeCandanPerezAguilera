@@ -300,7 +300,7 @@ h1 {
 .lista {
     max-width: 1200px;
     margin: 0 auto;
-    padding: 18px 16px 80px;
+    padding: 18px 16px 40px;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
     gap: 16px;
@@ -668,6 +668,133 @@ h1 {
 
 .hueco {
     flex: 1;
+}
+
+/* ===================== */
+/*  ACCESO Y CARGA       */
+/* ===================== */
+[hidden] {
+    display: none !important;
+}
+
+.pantalla {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    padding: 24px 16px;
+}
+
+.acceso {
+    width: min(360px, 100%);
+    text-align: center;
+}
+
+.acceso__icono {
+    font-size: 3rem;
+    line-height: 1;
+    margin-bottom: 14px;
+}
+
+.acceso h1 {
+    margin-bottom: 8px;
+}
+
+.acceso p {
+    color: var(--muted);
+    margin: 0 0 18px;
+}
+
+.acceso__form {
+    display: flex;
+    gap: 10px;
+}
+
+.acceso__form input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 1.4rem;
+    letter-spacing: 0.4em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.acceso__form input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.acceso__error {
+    min-height: 1.4em;
+    margin-top: 12px !important;
+    color: var(--danger) !important;
+    font-size: 0.9rem;
+}
+
+.acceso__nota {
+    font-size: 0.88rem;
+}
+
+.cargando::after {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-left: 8px;
+    border: 2px solid var(--muted);
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -1px;
+    animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Estado de guardado */
+.sync {
+    margin-left: 8px;
+    white-space: nowrap;
+}
+
+.sync::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: 1px;
+    background: var(--muted);
+}
+
+.sync[data-modo="ok"]::before {
+    background: #2e9e5b;
+}
+
+.sync[data-modo="guardando"]::before {
+    background: #e0a100;
+}
+
+.sync[data-modo="offline"] {
+    color: var(--danger);
+}
+
+.sync[data-modo="offline"]::before {
+    background: var(--danger);
+}
+
+.pie {
+    text-align: center;
+    padding: 0 16px 40px;
 }
 
 /* ===================== */

@@ -6,17 +6,47 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#131313">
     <title>Lista de la compra</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Compra">
+    <link rel="stylesheet" href="/styles.css">
 </head>
 
 <body>
+
+    <!-- ========= CARGANDO ========= -->
+    <section id="pantalla-carga" class="pantalla">
+        <div class="acceso">
+            <div class="acceso__icono" aria-hidden="true">🛒</div>
+            <p class="cargando">Conectando…</p>
+            <p class="acceso__nota" id="carga-nota" hidden>El servidor estaba dormido. La primera vez puede tardar hasta un minuto.</p>
+        </div>
+    </section>
+
+    <!-- ========= CÓDIGO DE ACCESO ========= -->
+    <section id="pantalla-codigo" class="pantalla" hidden>
+        <div class="acceso">
+            <div class="acceso__icono" aria-hidden="true">🛒</div>
+            <h1>Lista de la compra</h1>
+            <p id="acceso-texto">Introduce el código para entrar.</p>
+            <form id="form-codigo" class="acceso__form" autocomplete="off">
+                <input id="input-codigo" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required
+                    aria-label="Código de 4 cifras" placeholder="••••">
+                <button class="btn-principal" type="submit" id="btn-codigo">Entrar</button>
+            </form>
+            <p class="acceso__error" id="acceso-error" role="alert"></p>
+        </div>
+    </section>
+
+    <div id="app" hidden>
 
     <!-- ========= CABECERA ========= -->
     <header class="top">
         <div class="top__inner">
             <div>
                 <h1>Lista de la compra</h1>
-                <p class="resumen" id="resumen"></p>
+                <p class="resumen"><span id="resumen"></span><span class="sync" id="sync"></span></p>
             </div>
             <button class="btn-icono btn-icono--grande" id="btn-compartir" title="Compartir lista"
                 aria-label="Compartir lista">
@@ -42,6 +72,9 @@
 
     <!-- ========= LISTAS POR SUPERMERCADO ========= -->
     <main id="lista" class="lista"></main>
+
+    <footer class="pie"><button class="btn-texto" id="btn-salir">Cerrar sesión en este dispositivo</button></footer>
+    </div>
 
     <datalist id="historial"></datalist>
 
@@ -103,7 +136,8 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script src="app.js"></script>
+    <script src="/ops.js"></script>
+    <script src="/app.js"></script>
 </body>
 
 </html>
