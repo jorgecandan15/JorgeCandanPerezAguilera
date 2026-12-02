@@ -627,14 +627,21 @@
             if (r.imagen) cambios.imagen = r.imagen;
             if (r.formato) cambios.nota = r.formato;
             if (Object.keys(cambios).length) hacer(Object.assign({ tipo: "prodEditar", id }, cambios));
-            if (!r.precio && !r.imagen) toast("Esa tienda no deja leer el precio ni la foto. Toca el producto para ponerlos tú.");
+            if (!r.precio && !r.imagen) {
+                toast(`${tienda || "Esa tienda"} no deja leer el precio ni la foto.`, () => completarAMano(id), "Ponerlos");
+            }
         } catch (e) {
             if (e.status === 401) return problema(e);
-            toast("No se ha podido leer la tienda ahora. Toca el producto para reintentarlo.");
+            toast("No se ha podido leer la tienda ahora.", () => completarAMano(id), "Ponerlos");
         } finally {
             buscando.delete(id);
             render();
         }
+    }
+
+    function completarAMano(id) {
+        const p = estado.productos.find(x => x.id === id);
+        if (p) abrirProducto(p);
     }
 
     // Si una foto de la tienda no carga, se quita (sin romper la fila)
@@ -810,7 +817,10 @@
     $("#input-foto").addEventListener("change", async e => {
         const archivo = e.target.files && e.target.files[0];
         e.target.value = "";
-        if (!archivo) return;
+        if (archivo) subirFoto(archivo);
+    });
+
+    async function subirFoto(archivo) {
         pista("Subiendo foto…");
         try {
             const data = await reducirFoto(archivo);
@@ -821,6 +831,30 @@
         } catch (err) {
             pista(err.status ? err.message : "No se ha podido subir la foto. Hace falta conexión.");
         }
+    }
+
+    const PISTA_COPIAR = "En la web de la tienda, mantén pulsada la foto del producto, elige «Copiar» y vuelve aquí a «Pegar foto».";
+
+    if (navigator.clipboard && navigator.clipboard.read) {
+        $("#btn-pegar-foto").hidden = false;
+        $("#btn-pegar-foto").addEventListener("click", async () => {
+            try {
+                for (const item of await navigator.clipboard.read()) {
+                    const tipo = item.types.find(t => t.startsWith("image/"));
+                    if (tipo) return subirFoto(await item.getType(tipo));
+                }
+                pista("No hay ninguna foto copiada. " + PISTA_COPIAR);
+            } catch (e) {
+                pista("No se ha podido leer lo copiado. " + PISTA_COPIAR);
+            }
+        });
+    }
+
+    dlgProducto.addEventListener("paste", e => {
+        const archivo = [...((e.clipboardData && e.clipboardData.files) || [])].find(f => f.type.startsWith("image/"));
+        if (!archivo) return;
+        e.preventDefault();
+        subirFoto(archivo);
     });
 
     function reducirFoto(archivo) {
@@ -853,7 +887,9 @@
         lecturaN++;
         fotoElegida = p.imagen || "";
         formProducto.link.value = p.link || "";
-        pista("");
+        pista(p.link && !p.imagen ? (navigator.clipboard && navigator.clipboard.read
+            ? "Si la tienda no deja leer la foto: " + PISTA_COPIAR.charAt(0).toLowerCase() + PISTA_COPIAR.slice(1)
+            : "Si la tienda no deja leer la foto, haz una captura del producto y súbela con «Subir foto».") : "");
         pintarFoto();
         pintarEnlace();
         formProducto.nombre.value = p.nombre;

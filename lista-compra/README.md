@@ -14,8 +14,10 @@ Se entra con un código de 4 cifras (el mismo para todos los que la usen).
   como en la web de regalos. Si el enlace es de otro supermercado de la lista, el producto va a ese.
   - Mercadona: nombre, precio, formato y foto (de los datos públicos de su tienda online).
   - Lidl y tiendas con etiquetas de producto en la página: nombre, precio y foto.
-  - Carrefour, Día y las que no dejan leer la página: el nombre sale del enlace; el precio se pone a mano
-    y la foto se sube desde el móvil (se guarda en `fotos/` de la rama de datos).
+  - Carrefour, Día y las que no dejan leer la página (Carrefour tiene una protección de Cloudflare contra
+    programas): el nombre sale del enlace. El aviso lleva a la ficha para poner el precio, y la foto se pega
+    (mantener pulsada la foto en la web de la tienda → Copiar → «Pegar foto») o se sube. Se guarda en `fotos/`
+    de la rama de datos.
 - Cada producto puede llevar precio y nota, y moverse a otro supermercado.
 - Compartir la lista como texto (WhatsApp, etc.).
 - **Funciona sin cobertura**: los cambios se guardan en el móvil y se suben solos al volver la conexión.
